@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이미지 ↔ ASCII 아트 변환기</title>
+    <style>
+        /* CSS 변수를 이용한 테마 시스템 */
+        :root {
+            --bg-color: #f0f2f5;
+            --container-bg-color: #ffffff;
+            --text-color: #333333;
+            --subtext-color: #666666;
+            --accent-color: #007bff;
+            --accent-hover-color: #0056b3;
+            --border-color: #dddddd;
+            --output-bg-color: #1e1e1e;
+            --output-text-color: #d4d4d4;
+        }
+
+        body[data-theme='dark'] {
+            --bg-color: #121212;
+            --container-bg-color: #1e1e1e;
+            --text-color: #e0e0e0;
+            --subtext-color: #a0a0a0;
+            --accent-color: #bb86fc;
+            --accent-hover-color: #9f6de4;
+            --border-color: #444444;
+            --output-bg-color: #000000;
+            --output-text-color: #00ff00;
+        }
+        
+        body[data-theme='blue'] {
+            --bg-color: #e3f2fd;
+            --container-bg-color: #ffffff;
+            --text-color: #0d47a1;
+            --subtext-color: #1565c0;
+            --accent-color: #1976d2;
+            --accent-hover-color: #0d47a1;
+            --border-color: #90caf9;
+            --output-bg-color: #01579b;
+            --output-text-color: #e1f5fe;
+        }
+        
+        body[data-theme='red'] {
+            --bg-color: #ffebee;
+            --container-bg-color: #ffffff;
+            --text-color: #c62828;
+            --subtext-color: #d32f2f;
+            --accent-color: #e53935;
+            --accent-hover-color: #b71c1c;
+            --border-color: #ef9a9a;
+            --output-bg-color: #b71c1c;
+            --output-text-color: #ffcdd2;
+        }
+        
+        /* 공통 스타일 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            box-sizing: border-box;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .container {
+            background: var(--container-bg-color);
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        h1 {
+            color: var(--text-color);
+            margin-top: 0;
+        }
+        p {
+            color: var(--subtext-color);
+            font-size: 0.9rem;
+        }
+        input[type="file"], select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            background-color: var(--container-bg-color);
+            color: var(--text-color);
+        }
+        input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        pre#asciiOutput {
+            background-color: var(--output-bg-color);
+            color: var(--output-text-color);
+            font-family: 'Consolas', 'Courier New', Courier, monospace;
+            white-space: pre-wrap;
+            text-align: left;
+            padding: 15px;
+            border-radius: 4px;
+            overflow: auto;
+            width: 90%;
+            max-width: 600px;
+            min-height: 200px;
+            max-height: 600px;
+            line-height: 1.0;
+            font-size: 8px;
+            box-sizing: border-box;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        #asciiOutput span.fade {
+            opacity: 0;
+            animation: fadeIn 0.5s forwards;
+        }
+        #imagePreview {
+            max-width: 100%;
+            height: auto;
+            margin-top: 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            display: none;
+        }
+        #canvas {
+            display: none;
+        }
+        .controls {
+            margin-top: 1rem;
+            text-align: left;
+        }
+        .control-group {
+            margin-bottom: 1rem;
+        }
+        .control-group span {
+            font-size: 0.8rem;
+            color: var(--subtext-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🎨 ASCII 아트 변환기</h1>
+        <p>이미지를 업로드하고 다양한 효과를 적용해보세요.</p>
+        
+        <div class="control-group">
+            <label for="themeSelect">🎨 테마 선택</label>
+            <select id="themeSelect">
+                <option value="light">라이트</option>
+                <option value="dark">다크</option>
+                <option value="blue">블루</option>
+                <option value="red">레드</option>
+            </select>
+        </div>
+
+        <input type="file" id="imageInput" accept="image/*">
+        <img id="imagePreview" src="#" alt="Image Preview">
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="animationSelect">🎬 애니메이션 스타일</label>
+                <select id="animationSelect">
+                    <option value="none">없음</option>
+                    <option value="typing">타이핑 효과</option>
+                    <option value="random">랜덤 등장</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="charSetSelect">🔡 문자 세트 스타일</label>
+                <select id="charSetSelect">
+                    <option value="detailed">세밀하게</option>
+                    <option value="simple">간단하게</option>
+                    <option value="block">블록 문자</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="widthSlider">↔️ 출력 너비: <span id="widthValue">100</span></label>
+                <input type="range" id="widthSlider" min="30" max="300" value="100">
+            </div>
+            <div class="control-group">
+                <label for="brightnessSlider">☀️ 밝기 조절: <span id="brightnessValue">0</span></label>
+                <input type="range" id="brightnessSlider" min="-100" max="100" value="0">
+            </div>
+        </div>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <pre id="asciiOutput">ASCII 아트가 여기에 표시됩니다.</pre>
+
+    <script>
+        // DOM 요소 가져오기
+        const themeSelect = document.getElementById('themeSelect');
+        const imageInput = document.getElementById('imageInput');
+        // ... (이전 코드와 동일한 나머지 요소들)
+        const imagePreview = document.getElementById('imagePreview');
+        const animationSelect = document.getElementById('animationSelect');
+        const charSetSelect = document.getElementById('charSetSelect');
+        const widthSlider = document.getElementById('widthSlider');
+        const widthValue = document.getElementById('widthValue');
+        const brightnessSlider = document.getElementById('brightnessSlider');
+        const brightnessValue = document.getElementById('brightnessValue');
+        const asciiOutput = document.getElementById('asciiOutput');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        // 문자 세트 정의
+        const CHAR_SETS = {
+            detailed: "`.-':_,^=;><+!rc*/z?sLTv)J7(|Fi{C}fI31tlu[neoZ5Yxjya]2ESwqkP6h9d4VpOGbUAKXHm8RD#$Bg0MNWQ%&@",
+            simple: " .:-=+*#%@",
+            block: " █▓▒░",
+        };
+
+        let currentImage = null;
+        let imageLoaded = false;
+        let lastGeneratedAscii = "";
+        let debounceTimeout;
+        let animationInterval;
+
+        // --- 테마 기능 ---
+        function applyTheme(theme) {
+            document.body.dataset.theme = theme;
+            localStorage.setItem('ascii_theme', theme);
+            themeSelect.value = theme;
+        }
+
+        themeSelect.addEventListener('change', (e) => {
+            applyTheme(e.target.value);
+        });
+        
+        // 페이지 로드 시 저장된 테마 적용
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('ascii_theme') || 'light';
+            applyTheme(savedTheme);
+        });
+
+        // --- 디바운스 함수 ---
+        function debounce(func, delay) {
+            clearTimeout(debounceTimeout);
+            debounceTimeout = setTimeout(func, delay);
+        }
+        
+        // --- 이벤트 리스너 ---
+        imageInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                imagePreview.style.display = 'block';
+                currentImage = new Image();
+                currentImage.onload = () => {
+                    imageLoaded = true;
+                    generateAndDisplayAscii();
+                };
+                currentImage.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+        
+        [widthSlider, brightnessSlider, charSetSelect].forEach(control => {
+            control.addEventListener('input', () => {
+                if (control.id === 'widthSlider') widthValue.textContent = widthSlider.value;
+                if (control.id === 'brightnessSlider') brightnessValue.textContent = brightnessSlider.value;
+                if (imageLoaded) debounce(generateAndDisplayAscii, 50);
+            });
+        });
+        
+        animationSelect.addEventListener('change', () => {
+            if (imageLoaded) applyAnimation(lastGeneratedAscii);
+        });
+
+        // --- 핵심 기능 함수 (이전과 동일) ---
+        function generateAndDisplayAscii() {
+            if (!currentImage) return;
+            lastGeneratedAscii = generateAscii();
+            applyAnimation(lastGeneratedAscii);
+        }
+        
+        function generateAscii() {
+            // ... (이전 코드와 완전히 동일)
+            const selectedCharSetName = charSetSelect.value;
+            const ASCII_CHARS = CHAR_SETS[selectedCharSetName];
+            const width = parseInt(widthSlider.value);
+            const brightnessOffset = parseInt(brightnessSlider.value);
+            const aspectRatio = currentImage.height / currentImage.width;
+            const height = Math.floor(width * aspectRatio * 0.55);
+            canvas.width = width;
+            canvas.height = height;
+            ctx.drawImage(currentImage, 0, 0, width, height);
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            let asciiArt = '';
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i] + brightnessOffset, g = data[i + 1] + brightnessOffset, b = data[i + 2] + brightnessOffset;
+                r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b));
+                const brightness = (r + g + b) / 3;
+                let charIndex;
+                if (selectedCharSetName === 'block') {
+                    charIndex = ASCII_CHARS.length - 1 - Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+                } else {
+                    charIndex = Math.floor((brightness / 255) * (ASCII_CHARS.length - 1));
+                }
+                asciiArt += ASCII_CHARS[charIndex];
+                if (((i / 4) + 1) % width === 0) asciiArt += '\n';
+            }
+            return asciiArt;
+        }
+
+        function applyAnimation(asciiText) {
+            // ... (이전 코드와 완전히 동일)
+            clearInterval(animationInterval);
+            asciiOutput.innerHTML = '';
+            const animationType = animationSelect.value;
+            switch (animationType) {
+                case 'typing':
+                    let i = 0;
+                    asciiOutput.textContent = '';
+                    animationInterval = setInterval(() => {
+                        if (i < asciiText.length) {
+                            asciiOutput.textContent += asciiText.charAt(i);
+                            i++;
+                            asciiOutput.scrollTop = asciiOutput.scrollHeight;
+                        } else {
+                            clearInterval(animationInterval);
+                        }
+                    }, 5);
+                    break;
+                case 'random':
+                    const fragment = document.createDocumentFragment();
+                    for (let char of asciiText) {
+                        if (char === '\n') {
+                            fragment.appendChild(document.createElement('br'));
+                        } else {
+                            const span = document.createElement('span');
+                            span.className = 'fade';
+                            span.textContent = char;
+                            span.style.animationDelay = `${Math.random() * 1.5}s`;
+                            fragment.appendChild(span);
+                        }
+                    }
+                    asciiOutput.appendChild(fragment);
+                    break;
+                case 'none':
+                default:
+                    asciiOutput.textContent = asciiText;
+                    break;
+            }
+        }
+    </script>
+</body>
+</html>
